@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowDownRight, ArrowLeft, Box, CircleDot, Clapperboard, FolderOpen, Grid2X2, Layers3, Pause, Play, Plus, RotateCcw, Sparkles, Type, ScanLine, Shapes, Save, PanelLeft } from 'lucide-react';
 import { Artwork, categories, type Category } from './artwork';
+import { isAnimationSpec, type AnimationSpec } from './specifications';
 import './style.css';
 
 type Page = 'Studio' | 'Presets' | 'Projects';
@@ -24,6 +25,37 @@ function App() {
   const [time, setTime] = useState(0);
   const [notice, setNotice] = useState('');
   const [menu, setMenu] = useState(false);
+  const [spec, setSpec] = useState<AnimationSpec | null>(null);
+  const [interpreting, setInterpreting] = useState(false);
+  const [interpretError, setInterpretError] = useState('');
+  const [model, setModel] = useState<{ ready: boolean; model: string } | null>(null);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => {
+    fetch('/api/model-status').then(r => r.json()).then(setModel).catch(() => setModel({ ready: false, model: 'Ollama' }));
+  }, []);
+  useEffect(() => {
+    setSpec(null); setInterpretError('');
+    request.current?.abort(); request.current = null; setInterpreting(false);
+    return () => request.current?.abort();
+  }, [prompt]);
+  async function interpret() {
+    if (!prompt.trim() || interpreting) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setInterpreting(true); setInterpretError(''); setSpec(null);
+    try {
+      const response = await fetch('/api/interpret', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: prompt.trim() }), signal: controller.signal,
+      });
+      const result = await response.json() as { spec?: unknown; error?: string };
+      if (!response.ok) throw new Error(result.error || 'Interpretation failed.');
+      if (!isAnimationSpec(result.spec)) throw new Error('The returned specification is invalid.');
+      if (!controller.signal.aborted) setSpec(result.spec);
+    } catch (error) {
+      if (!controller.signal.aborted) setInterpretError(error instanceof Error ? error.message : 'Could not interpret the brief.');
+    } finally { if (request.current === controller) { request.current = null; setInterpreting(false); } }
+  }
   useEffect(() => {
     if (!playing || page !== 'Studio') return;
     let frame = 0, last = 0;
@@ -79,12 +111,13 @@ function App() {
           <section className="panel prompt-panel">
             <div className="section-title"><div className="section-icon"><Sparkles size={18}/></div><div><h2>Creative brief</h2><p>Describe your motion concept</p></div></div>
             <label htmlFor="prompt">Prompt</label>
-            <textarea id="prompt" value={prompt} maxLength={2000} onChange={e => setPrompt(e.target.value)} placeholder="Describe the style, colors, movement and mood you have in mind…"/>
+            <textarea id="prompt" value={prompt} maxLength={2000} disabled={interpreting} onChange={e => setPrompt(e.target.value)} placeholder="Describe the style, colors, movement and mood you have in mind…"/>
             <div className="prompt-meta"><span>Natural language</span><span>{prompt.length}/2000</span></div>
             <div className="suggestion-label">Try a sample brief</div>
-            <div className="chips">{categories.slice(0,3).map(c => <button key={c.name} onClick={() => {setPrompt(c.prompt); selectCategory(c.name);}}><Sparkles size={13}/>{c.name}</button>)}</div>
-            <button className="primary save-button" onClick={saveDraft}><Save size={17}/> Save draft</button>
-            <div className="helper">AI interpretation is planned for the next phase.</div>
+            <div className="chips">{categories.slice(0,3).map(c => <button key={c.name} disabled={interpreting} onClick={() => {setPrompt(c.prompt); selectCategory(c.name);}}><Sparkles size={13}/>{c.name}</button>)}</div>
+            <div className="brief-actions"><button className="primary" disabled={!prompt.trim() || interpreting} onClick={interpret}><Sparkles size={17}/> {interpreting ? 'Interpreting…' : 'Interpret brief'}</button><button className="secondary" onClick={saveDraft} disabled={interpreting}><Save size={16}/> Save draft</button></div>
+            <div className="helper">{model ? (model.ready ? `Local model · ${model.model}` : `Ollama or ${model.model} unavailable · check local service`) : 'Checking local model…'}</div>
+            {interpretError && <p className="interpret-error" role="alert">{interpretError}</p>}
           </section>
           <section className="panel preview-panel">
             <div className="preview-header"><div className="section-title"><div className="section-icon muted"><Clapperboard size={18}/></div><div><h2>Motion preview</h2><p>Animated preset study</p></div></div><span className="ratio">16:9</span></div>
@@ -92,6 +125,14 @@ function App() {
             <div className="player"><button className="play-button" aria-label={playing ? 'Pause preview' : 'Play preview'} onClick={() => setPlaying(!playing)}>{playing ? <Pause size={16} fill="currentColor"/> : <Play size={16} fill="currentColor"/>}</button><input aria-label="Preview timeline" type="range" min="0" max="5" step=".01" value={time} onChange={e => setTime(Number(e.target.value))} style={{'--progress': (time/5*100)+'%'} as React.CSSProperties}/><span className="timestamp">0:{String(Math.floor(time)).padStart(2,'0')} / 0:05</span><button className="icon-button" aria-label="Restart preview" onClick={() => setTime(0)}><RotateCcw size={16}/></button></div>
           </section>
         </div>
+        {spec && <section className="panel spec-panel" aria-live="polite">
+          <div className="section-title"><div className="section-icon"><Sparkles size={18}/></div><div><h2>Animation specification</h2><p>Validated model output</p></div></div>
+          <h3>{spec.title}</h3><p className="spec-description">{spec.description}</p>
+          <div className="spec-facts"><span>{spec.category}</span><span>{spec.duration}s</span><span>{spec.aspectRatio}</span><span>{spec.motion}</span><span>{spec.easing}</span></div>
+          <div className="swatches">{spec.colors.map((color, i) => <span key={i}><i style={{background: color}}/>{color}</span>)}</div>
+          <details><summary>View JSON</summary><pre>{JSON.stringify(spec, null, 2)}</pre></details>
+          <p className="helper">The preview above remains a preset study at this checkpoint.</p>
+        </section>}
         <div className="library-heading"><div><div className="eyebrow"><span className="eyeline"/> EXPLORE</div><h2>Motion categories</h2><p>Choose a study to preview its motion.</p></div><button className="text-button" onClick={() => navigate('Presets')}>View presets <ArrowDownRight size={16}/></button></div>
         <div className="category-grid">{categories.map(c => <CategoryCard key={c.name} name={c.name} selected={category === c.name} onClick={() => selectCategory(c.name)}/>)}</div>
       </> : page === 'Presets' ? <>
