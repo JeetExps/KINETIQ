@@ -9,7 +9,7 @@ export async function interpretBrief(prompt: string) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: ollamaModel, stream: false, think: false, format: animationSchema,
+      model: ollamaModel, stream: false, think: false, keep_alive: 0, format: animationSchema,
       options: { temperature: 0.2 },
       messages: [{ role: 'system', content: instructions }, { role: 'user', content: prompt }],
     }),

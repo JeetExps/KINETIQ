@@ -15,6 +15,8 @@ Open the local URL printed by Vite. Use the category cards to switch studies, pa
 
 For interpretation, run Ollama locally with `qwen3:4b` installed. Enter a brief and select **Interpret brief** to inspect the validated animation specification. The default endpoint is `http://127.0.0.1:11434`. Set `OLLAMA_HOST` and `OLLAMA_MODEL` before starting Vite to use another local endpoint or installed model.
 
+KINETIQ requests immediate model unloading after each interpretation to free memory. The next interpretation may take longer while the model reloads.
+
 ## Verify
 
 ```powershell

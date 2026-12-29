@@ -14,7 +14,10 @@ try {
   assert.ok(isAnimationSpec(valid));
   for (const invalid of [null, { ...valid, colors: ['red'] }, { ...valid, duration: 100 },
     { ...valid, category: 'Unknown' }, { ...valid, extra: true }]) assert.equal(isAnimationSpec(invalid), false);
-  globalThis.fetch = async () => ({ ok: true, json: async () => ({ message: { content: JSON.stringify(valid) } }) });
+  globalThis.fetch = async (_url, options) => {
+    assert.equal(JSON.parse(options.body).keep_alive, 0);
+    return { ok: true, json: async () => ({ message: { content: JSON.stringify(valid) } }) };
+  };
   assert.deepEqual(await interpretBrief('A violet title'), valid);
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ message: { content: '{}' } }) });
   await assert.rejects(() => interpretBrief('A violet title'), /invalid specification/);
