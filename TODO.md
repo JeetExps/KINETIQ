@@ -10,3 +10,14 @@
 - [ ] Add a test brief for a friendly teacher explaining photosynthesis beside a chalkboard in an 8-second, 16:9 cartoon scene.
 
 This is a future capability. The current renderer supports geometric scenes and does not generate custom illustrated people.
+
+## Prompt fidelity and style coverage
+
+- [ ] Capture requested subjects, visual style, composition, actions and timing in the scene specification.
+- [ ] Expand the renderer with reusable scene types and illustrated assets across styles.
+- [ ] Detect unsupported requests and explain limitations before generating a simplified result.
+- [ ] Add a diverse prompt test set with visual review criteria for style, subject and movement.
+- [ ] Let users refine individual elements and compare results against their original brief.
+- [ ] Explore optional autosave and version history for prompts and scene specifications, with clear local storage controls.
+
+The goal is broad style coverage and high fidelity. Current support is limited to the four geometric scene categories.

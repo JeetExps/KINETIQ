@@ -33,3 +33,5 @@ npm run build
 Preset studies live in `src/artwork.tsx` and generated scenes in `src/scene-renderer.tsx`. The studio and local draft management live in `src/main.tsx`, with responsive styling in `src/style.css`. Interpretation is served by Vite middleware in development. Export is planned for a later checkpoint. Saved drafts live in the browser's local storage.
 
 See [TODO.md](TODO.md) for future capabilities, including illustrated characters and classroom scenes.
+
+Drafts are saved only when you select **Save draft**. The browser stores the prompt, category, and any generated specification and preview speed in local storage. KINETIQ does not currently save rendered video files or upload drafts to GitHub.
