@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
 const originalFetch = globalThis.fetch;
@@ -12,6 +14,21 @@ try {
     duration: 5, aspectRatio: '16:9', motion: 'slide', easing: 'ease-in-out',
   };
   assert.ok(isAnimationSpec(valid));
+  const { SceneRenderer, sceneSize, ease } = await server.ssrLoadModule('/src/scene-renderer.tsx');
+  assert.deepEqual(sceneSize('9:16'), [450, 800]);
+  assert.deepEqual(sceneSize('1:1'), [600, 600]);
+  assert.equal(ease(.5, 'ease-in-out'), .5);
+  assert.ok(ease(.5, 'ease-in') < .5);
+  for (const category of ['Typography', 'Logo reveals', 'HUD interfaces', 'Particles']) {
+    for (const motion of ['reveal', 'slide', 'rotate', 'drift', 'pulse']) {
+      const scene = { ...valid, category, motion, aspectRatio: '9:16' };
+      const frame = (progress) => renderToStaticMarkup(React.createElement(SceneRenderer, { spec: scene, progress }));
+      assert.ok(frame(.4).includes('viewBox="0 0 450 800"'));
+      assert.ok(frame(.4).includes('Launch'));
+      assert.notEqual(frame(.1), frame(.7));
+      assert.equal(frame(.4), frame(.4));
+    }
+  }
   for (const invalid of [null, { ...valid, colors: ['red'] }, { ...valid, duration: 100 },
     { ...valid, category: 'Unknown' }, { ...valid, extra: true }]) assert.equal(isAnimationSpec(invalid), false);
   globalThis.fetch = async (_url, options) => {
