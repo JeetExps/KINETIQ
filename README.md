@@ -31,3 +31,5 @@ npm run build
 ## Scope
 
 Preset studies live in `src/artwork.tsx` and generated scenes in `src/scene-renderer.tsx`. The studio and local draft management live in `src/main.tsx`, with responsive styling in `src/style.css`. Interpretation is served by Vite middleware in development. Export is planned for a later checkpoint. Saved drafts live in the browser's local storage.
+
+See [TODO.md](TODO.md) for future capabilities, including illustrated characters and classroom scenes.
