@@ -15,6 +15,8 @@ Open the local URL printed by Vite. Use the category cards to switch studies, pa
 
 Interpret a brief to preview its generated scene. The timeline uses the specification's duration, easing and motion, and the preview adapts to its aspect ratio. Selecting a category shows its preset. Use **Show generated preview** to return to the generated scene. Saved drafts include the validated specification when available.
 
+The scene editor lets you change the title, category, palette, duration, aspect ratio, motion and easing without calling Ollama again. Preview speed changes playback rate only. Duration changes the scene specification. Saved drafts retain both the specification and preview speed.
+
 For interpretation, run Ollama locally with `qwen3:4b` installed. Enter a brief and select **Interpret brief** to inspect the validated animation specification. The default endpoint is `http://127.0.0.1:11434`. Set `OLLAMA_HOST` and `OLLAMA_MODEL` before starting Vite to use another local endpoint or installed model.
 
 KINETIQ requests immediate model unloading after each interpretation to free memory. The next interpretation may take longer while the model reloads.

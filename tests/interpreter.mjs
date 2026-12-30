@@ -15,6 +15,18 @@ try {
   };
   assert.ok(isAnimationSpec(valid));
   const { SceneRenderer, sceneSize, ease } = await server.ssrLoadModule('/src/scene-renderer.tsx');
+  const { SceneEditor, updateColor, previewSpeeds } = await server.ssrLoadModule('/src/scene-editor.tsx');
+  const recolored = updateColor(valid, 1, '#123456');
+  assert.equal(recolored.colors[1], '#123456');
+  assert.equal(valid.colors[1], '#9977FF');
+  assert.equal(updateColor(valid, 1, 'invalid'), valid);
+  assert.ok(isAnimationSpec(recolored));
+  const editor = renderToStaticMarkup(React.createElement(SceneEditor, {
+    spec: valid, speed: 1, onChange() {}, onSpeedChange() {},
+  }));
+  for (const label of ['Title', 'Category', 'Aspect ratio', 'Motion', 'Easing', 'Duration', 'Preview speed', 'Scene palette'])
+    assert.ok(editor.includes(label), label + ' control missing');
+  assert.deepEqual(previewSpeeds, [.5, 1, 1.5, 2]);
   assert.deepEqual(sceneSize('9:16'), [450, 800]);
   assert.deepEqual(sceneSize('1:1'), [600, 600]);
   assert.equal(ease(.5, 'ease-in-out'), .5);

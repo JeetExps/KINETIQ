@@ -4,10 +4,11 @@ import { ArrowDownRight, ArrowLeft, Box, CircleDot, Clapperboard, FolderOpen, Gr
 import { Artwork, categories, type Category } from './artwork';
 import { isAnimationSpec, type AnimationSpec } from './specifications';
 import { SceneRenderer } from './scene-renderer';
+import { SceneEditor, previewSpeeds, type PreviewSpeed } from './scene-editor';
 import './style.css';
 
 type Page = 'Studio' | 'Presets' | 'Projects';
-type Draft = { id: string; prompt: string; category: Category; updated: string; spec?: AnimationSpec };
+type Draft = { id: string; prompt: string; category: Category; updated: string; spec?: AnimationSpec; speed?: PreviewSpeed };
 const storageKey = 'motionai-drafts-v1';
 const icons = { Typography: Type, 'Logo reveals': Shapes, 'HUD interfaces': ScanLine, Particles: CircleDot };
 function readDrafts(): Draft[] {
@@ -28,6 +29,7 @@ function App() {
   const [menu, setMenu] = useState(false);
   const [spec, setSpec] = useState<AnimationSpec | null>(null);
   const [generated, setGenerated] = useState(false);
+  const [speed, setSpeed] = useState<PreviewSpeed>(1);
   const activeSpec = generated ? spec : null;
   const duration = activeSpec?.duration ?? 5;
   const [interpreting, setInterpreting] = useState(false);
@@ -56,7 +58,7 @@ function App() {
       if (!response.ok) throw new Error(result.error || 'Interpretation failed.');
       if (!isAnimationSpec(result.spec)) throw new Error('The returned specification is invalid.');
       if (!controller.signal.aborted) {
-        setSpec(result.spec); setGenerated(true); setTime(0); setPlaying(true);
+        setSpec(result.spec); setGenerated(true); setSpeed(1); setTime(0); setPlaying(true);
       }
     } catch (error) {
       if (!controller.signal.aborted) setInterpretError(error instanceof Error ? error.message : 'Could not interpret the brief.');
@@ -69,12 +71,12 @@ function App() {
       if (!last) last = now;
       const delta = Math.min((now - last) / 1000, .1);
       last = now;
-      setTime(t => (t + delta) % duration);
+      setTime(t => (t + delta * speed) % duration);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, page, duration]);
+  }, [playing, page, duration, speed]);
   useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(''), 2600);
@@ -87,11 +89,16 @@ function App() {
     updatePrompt(categories.find(c => c.name === next)!.prompt);
     navigate('Studio');
   }
-  function newDraft() { updatePrompt(''); setDraftId(null); selectCategory('Typography'); navigate('Studio'); }
+  function newDraft() { updatePrompt(''); setDraftId(null); setSpeed(1); selectCategory('Typography'); navigate('Studio'); }
+  function editSpec(next: AnimationSpec) {
+    if (!isAnimationSpec(next)) return;
+    if (next.duration !== spec?.duration) setTime(0);
+    setSpec(next); setGenerated(true);
+  }
   function saveDraft() {
     if (!prompt.trim()) { setNotice('Enter a prompt before saving a draft.'); return; }
     const id = draftId || crypto.randomUUID();
-    const draft: Draft = { id, prompt: prompt.trim(), category, updated: new Date().toISOString(), ...(spec ? {spec} : {}) };
+    const draft: Draft = { id, prompt: prompt.trim(), category, updated: new Date().toISOString(), ...(spec ? {spec, speed} : {}) };
     const next = [draft, ...drafts.filter(d => d.id !== id)];
     try { localStorage.setItem(storageKey, JSON.stringify(next)); }
     catch { setNotice('Could not save to local storage.'); return; }
@@ -99,6 +106,7 @@ function App() {
   }
   function openDraft(draft: Draft) {
     setDraftId(draft.id); updatePrompt(draft.prompt); selectCategory(draft.category);
+    setSpeed(draft.speed && previewSpeeds.includes(draft.speed) ? draft.speed : 1);
     if (isAnimationSpec(draft.spec)) { setSpec(draft.spec); setGenerated(true); }
     navigate('Studio');
   }
@@ -136,11 +144,10 @@ function App() {
             <div className="player"><button className="play-button" aria-label={playing ? 'Pause preview' : 'Play preview'} onClick={() => setPlaying(!playing)}>{playing ? <Pause size={16} fill="currentColor"/> : <Play size={16} fill="currentColor"/>}</button><input aria-label="Preview timeline" type="range" min="0" max={duration} step=".01" value={time} onChange={e => setTime(Math.min(Number(e.target.value), duration))} style={{'--progress': (time/duration*100)+'%'} as React.CSSProperties}/><span className="timestamp">0:{String(Math.floor(time)).padStart(2,'0')} / {duration}s</span><button className="icon-button" aria-label="Restart preview" onClick={() => setTime(0)}><RotateCcw size={16}/></button></div>
           </section>
         </div>
-        {spec && <section className="panel spec-panel" aria-live="polite">
-          <div className="section-title"><div className="section-icon"><Sparkles size={18}/></div><div><h2>Animation specification</h2><p>Validated model output</p></div></div>
-          <h3>{spec.title}</h3><p className="spec-description">{spec.description}</p>
-          <div className="spec-facts"><span>{spec.category}</span><span>{spec.duration}s</span><span>{spec.aspectRatio}</span><span>{spec.motion}</span><span>{spec.easing}</span></div>
-          <div className="swatches">{spec.colors.map((color, i) => <span key={i}><i style={{background: color}}/>{color}</span>)}</div>
+        {spec && <section className="panel spec-panel">
+          <div className="section-title"><div className="section-icon"><Sparkles size={18}/></div><div><h2>Scene editor</h2><p>Changes appear in the preview immediately</p></div></div>
+          <SceneEditor spec={spec} onChange={editSpec} speed={speed} onSpeedChange={setSpeed}/>
+          <p className="spec-description">{spec.description}</p>
           <details><summary>View JSON</summary><pre>{JSON.stringify(spec, null, 2)}</pre></details>
           {!activeSpec && <button className="secondary show-generated" onClick={() => {setGenerated(true); setTime(0); setPlaying(true);}}>Show generated preview</button>}
         </section>}
