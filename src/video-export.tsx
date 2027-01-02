@@ -58,13 +58,14 @@ export function VideoExport({spec}: {spec: AnimationSpec}) {
   const percent = status ? Math.round(status.completed / Math.max(1, status.total) * 100) : 0;
   return <section className="video-export">
     <h3>Export scene</h3>
-    <p>MP4 at 1080p and 24 fps, or looping GIF at 720p and 15 fps. Exports the current scene settings.</p>
+    <p>MP4 at 1080p, looping GIF at 720p, or transparent ProRes 4444 MOV at 1080p.</p>
     {status?.state === 'rendering' ? <div className="export-progress">
       <progress value={status.completed} max={status.total}/><span>{percent}%</span>
       <button className="secondary" onClick={cancel}>Cancel</button>
     </div> : <div className="export-actions">
       <button className="primary" onClick={() => void start('mp4')} disabled={starting}>{starting ? 'Starting…' : 'Export MP4'}</button>
       <button className="secondary" onClick={() => void start('gif')} disabled={starting}>Export GIF</button>
+      <button className="secondary" onClick={() => void start('mov')} disabled={starting}>Export transparent MOV</button>
       {status?.state === 'ready' && id && <a className="secondary" href={`/api/exports/${id}/file`} download={`kinetiq-scene.${format}`}>
         {exportedSpec === JSON.stringify(spec) ? `Download ${format.toUpperCase()}` : `Download previous ${format.toUpperCase()}`}
       </a>}

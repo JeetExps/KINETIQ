@@ -21,6 +21,8 @@ Select **Export MP4** in the scene editor to render a silent 1080p, 24 fps video
 
 Select **Export GIF** for a looping 720p, 15 fps animation. GIFs use a limited color palette and may show gradients differently from the preview.
 
+Select **Export transparent MOV** for a 1080p, 24 fps ProRes 4444 file with alpha. The scene backdrop and studio labels are omitted. MOV files can be substantially larger than MP4 files.
+
 For interpretation, run Ollama locally with `qwen3:4b` installed. Enter a brief and select **Interpret brief** to inspect the validated animation specification. The default endpoint is `http://127.0.0.1:11434`. Set `OLLAMA_HOST` and `OLLAMA_MODEL` before starting Vite to use another local endpoint or installed model.
 
 KINETIQ requests immediate model unloading after each interpretation to free memory. The next interpretation may take longer while the model reloads.

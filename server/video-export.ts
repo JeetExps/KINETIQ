@@ -20,6 +20,17 @@ type RenderOptions = {
   onProgress?: (completed: number, total: number) => void;
 };
 
+// resvg returns premultiplied RGBA. ProRes expects straight alpha.
+export function unpremultiply(pixels: Buffer) {
+  for (let i = 0; i < pixels.length; i += 4) {
+    const alpha = pixels[i + 3];
+    if (alpha > 0 && alpha < 255) {
+      for (let c = 0; c < 3; c++) pixels[i + c] = Math.min(255, Math.round(pixels[i + c] * 255 / alpha));
+    }
+  }
+  return pixels;
+}
+
 // Frames are streamed to FFmpeg so a full video never needs to fit in memory.
 export async function renderVideo(spec: AnimationSpec, output: string, options: RenderOptions = {}) {
   const format = options.format ?? 'mp4';
@@ -33,6 +44,9 @@ export async function renderVideo(spec: AnimationSpec, output: string, options: 
   const encoding = format === 'mp4' ? [
     '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-crf', '20',
     '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+  ] : format === 'mov' ? [
+    '-c:v', 'prores_ks', '-threads', '2', '-profile:v', '4',
+    '-pix_fmt', 'yuva444p10le', '-alpha_bits', '16',
   ] : [
     '-filter_complex_threads', '1',
     '-filter_complex', '[0:v]split[a][b];[a]palettegen=stats_mode=single[p];[b][p]paletteuse=new=1:dither=bayer',
@@ -55,11 +69,12 @@ export async function renderVideo(spec: AnimationSpec, output: string, options: 
   async function* frames() {
     for (let i = 0; i < total; i++) {
       options.signal?.throwIfAborted();
-      const svg = renderToStaticMarkup(createElement(SceneRenderer, { spec, progress: i / total }))
+      const svg = renderToStaticMarkup(createElement(SceneRenderer, { spec, progress: i / total, transparent: format === 'mov' }))
         .replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
       const image = new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render();
       if (image.width !== width || image.height !== height) throw new Error('Unexpected frame dimensions.');
-      yield Buffer.from(image.pixels);
+      const pixels = Buffer.from(image.pixels);
+      yield format === 'mov' ? unpremultiply(pixels) : pixels;
       options.onProgress?.(i + 1, total);
     }
   }

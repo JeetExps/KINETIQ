@@ -17,7 +17,9 @@ export function sceneSize(ratio: AnimationSpec['aspectRatio']) {
 }
 
 // The same specification and timestamp always produce the same SVG frame.
-export function SceneRenderer({ spec, progress }: { spec: AnimationSpec; progress: number }) {
+export function SceneRenderer({ spec, progress, transparent = false }: {
+  spec: AnimationSpec; progress: number; transparent?: boolean;
+}) {
   const id = useId().replace(/:/g, '');
   const [w, h] = sceneSize(spec.aspectRatio);
   const palette = scenePalette(spec.colors);
@@ -37,7 +39,7 @@ export function SceneRenderer({ spec, progress }: { spec: AnimationSpec; progres
   return <svg className="artwork" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={spec.title + ' generated animation'}>
     <SceneDefinitions id={id} palette={palette}/>
     <defs><clipPath id={id+'-reveal'}><rect width={spec.motion === 'reveal' ? w * enter : w} height={h}/></clipPath></defs>
-    <SceneBackdrop id={id} palette={palette} width={w} height={h}/>
+    {!transparent && <SceneBackdrop id={id} palette={palette} width={w} height={h}/>}
     <g clipPath={`url(#${id}-reveal)`} opacity={opacity}>
       <g transform={`translate(${w/2+x} ${h/2}) rotate(${rotation}) scale(${scale})`}>
         <SceneMotif id={id} palette={palette} category={spec.category} unit={unit} height={h} progress={p}/>
@@ -45,9 +47,9 @@ export function SceneRenderer({ spec, progress }: { spec: AnimationSpec; progres
       <SceneTitle palette={palette} title={spec.title} x={w/2+x} y={titleY} size={size}
         rotation={rotation} scale={scale}/>
     </g>
-    <g fill={palette.shine} opacity=".7" fontFamily="monospace" fontSize="10" letterSpacing="2">
+    {!transparent && <g fill={palette.shine} opacity=".7" fontFamily="monospace" fontSize="10" letterSpacing="2">
       <text x="20" y="27">KINETIQ / SCENE</text>
       <path d={`M20 ${h-22}h24 M${w-44} ${h-22}h24`} stroke={palette.shine}/>
-    </g>
+    </g>}
   </svg>;
 }
