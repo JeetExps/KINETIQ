@@ -1,4 +1,5 @@
 import { animationSchema, isAnimationSpec } from '../src/specifications';
+import { modelSpecProblem, normalizeModelSpec } from './model-spec';
 
 export const ollamaHost = process.env.OLLAMA_HOST || 'http://127.0.0.1:11434';
 export const ollamaModel = process.env.OLLAMA_MODEL || 'qwen3:4b';
@@ -14,18 +15,45 @@ export async function interpretBrief(prompt: string) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: ollamaModel, stream: false, think: false, keep_alive: 0, format: animationSchema,
-      options: { temperature: 0.2 },
+      model: ollamaModel, stream: true, think: false, keep_alive: 0, format: animationSchema,
+      options: { temperature: 0.2, num_ctx: 8192, num_predict: 4096 },
       messages: [{ role: 'system', content: instructions }, { role: 'user', content: prompt }],
     }),
     signal: AbortSignal.timeout(600000),
   });
   if (!response.ok) throw new Error(`Ollama returned HTTP ${response.status}. Check that ${ollamaModel} is installed.`);
-  const data = await response.json() as { message?: { content?: string } };
+  if (!response.body) throw new Error('Ollama returned an empty response.');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let pending = '', content = '', done = false, truncated = false;
+  function consume(line: string) {
+    if (!line.trim()) return;
+    const part = JSON.parse(line) as { message?: { content?: string }; done?: boolean; done_reason?: string; error?: string };
+    if (part.error) throw new Error(part.error);
+    content += part.message?.content || '';
+    done ||= part.done === true;
+    truncated ||= part.done_reason === 'length';
+    if (content.length > 150000) throw new Error('The model response exceeded the scene size limit.');
+  }
+  try {
+    while (true) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      pending += decoder.decode(chunk.value, { stream: true });
+      const lines = pending.split('\n');
+      pending = lines.pop() || '';
+      for (const line of lines) consume(line);
+      if (pending.length > 150000) throw new Error('The model response exceeded the scene size limit.');
+    }
+    consume(pending + decoder.decode());
+  } finally { await reader.cancel().catch(() => {}); }
+  if (!done) throw new Error('Ollama stopped before completing the scene.');
+  if (truncated) throw new Error('The scene exceeded the model output limit. Try a simpler brief.');
   let spec: unknown;
-  try { spec = JSON.parse(data.message?.content || ''); }
+  try { spec = JSON.parse(content); }
   catch { throw new Error('The model returned invalid JSON. Try interpreting the brief again.'); }
-  if (!isAnimationSpec(spec)) throw new Error('The model returned an invalid specification. Try again.');
+  spec = normalizeModelSpec(spec);
+  if (!isAnimationSpec(spec)) throw new Error('The model returned an invalid specification (' + modelSpecProblem(spec) + '). Try again.');
   return spec;
 }
 

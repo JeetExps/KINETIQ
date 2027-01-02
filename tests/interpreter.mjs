@@ -8,6 +8,7 @@ const originalFetch = globalThis.fetch;
 try {
   const { isAnimationSpec, isVectorPath } = await server.ssrLoadModule('/src/specifications.ts');
   const { interpretBrief } = await server.ssrLoadModule('/server/interpreter.ts');
+  const { normalizeModelSpec, modelSpecProblem } = await server.ssrLoadModule('/server/model-spec.ts');
   const valid = {
     version: 1, category: 'Typography', title: 'Launch',
     description: 'A violet title slides into view.', colors: ['#101020', '#9977FF', '#FFFFFF'],
@@ -20,9 +21,23 @@ try {
     layers: Array.from({ length: 12 }, (_, i) => ({ ...layer, name: 'Layer ' + i, motion: i ? 'bob' : 'sway' })),
     labels: [{ text: 'Hello', x: 30, y: 50, size: 24, fill: '#FFFFFF' }] };
   assert.ok(isVectorPath('M10 20 C30 40 50 60 70 80 Z'));
+  assert.ok(isVectorPath('M 1e2 20 L 200 30 Z'));
   for (const path of ['M0 0 L10', 'M0 0 <script>', 'M0 0 L9000 1', 'L0 0'])
     assert.equal(isVectorPath(path), false);
   assert.ok(isAnimationSpec(illustrated));
+  assert.ok(isAnimationSpec({ ...illustrated, layers: illustrated.layers.slice(0, 3) }));
+  const normalized = normalizeModelSpec({ ...valid, category: ' typography ', duration: '5',
+    colors: ['101020', '#97f', '#ffffff'], layers: [], labels: [] });
+  assert.ok(isAnimationSpec(normalized));
+  assert.equal(normalized.colors[1], '#9977ff');
+  const normalizedLayer = normalizeModelSpec({ ...illustrated, layers: illustrated.layers.map(l => ({
+    ...l, motion: 'SWING', pivot: null, stroke: 'NONE', strokeWidth: '0',
+  })) });
+  assert.ok(isAnimationSpec(normalizedLayer));
+  assert.equal(normalizedLayer.layers[0].motion, 'sway');
+  assert.equal(modelSpecProblem({ ...illustrated, layers: [layer] }), 'illustration layer count');
+  assert.equal(modelSpecProblem({ ...illustrated, layers: illustrated.layers.map((l, i) =>
+    i === 2 ? { ...l, path: 'invalid' } : l) }), 'illustration layer 3');
   assert.equal(isAnimationSpec({ ...illustrated, layers: [] }), false);
   assert.equal(isAnimationSpec({ ...illustrated, layers: [{ ...layer, fill: 'url(x)' }] }), false);
   assert.equal(isAnimationSpec({ ...valid, layers: illustrated.layers }), false);
@@ -62,11 +77,20 @@ try {
     { ...valid, category: 'Unknown' }, { ...valid, extra: true }]) assert.equal(isAnimationSpec(invalid), false);
   globalThis.fetch = async (_url, options) => {
     assert.equal(JSON.parse(options.body).keep_alive, 0);
-    return { ok: true, json: async () => ({ message: { content: JSON.stringify(valid) } }) };
+    assert.equal(JSON.parse(options.body).stream, true);
+    const content = JSON.stringify(valid);
+    return new Response([JSON.stringify({ message: { content: content.slice(0, 20) } }),
+      JSON.stringify({ message: { content: content.slice(20) }, done: true })].join('\n'));
   };
   assert.deepEqual(await interpretBrief('A violet title'), valid);
-  globalThis.fetch = async () => ({ ok: true, json: async () => ({ message: { content: '{}' } }) });
+  globalThis.fetch = async () => new Response(JSON.stringify({ message: { content: '{}' }, done: true }));
   await assert.rejects(() => interpretBrief('A violet title'), /invalid specification/);
+  globalThis.fetch = async () => new Response(JSON.stringify({ message: { content: '{' } }));
+  await assert.rejects(() => interpretBrief('A violet title'), /before completing/);
+  globalThis.fetch = async () => new Response(JSON.stringify({ message: { content: '{' }, done: true, done_reason: 'length' }));
+  await assert.rejects(() => interpretBrief('A violet title'), /output limit/);
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: 'Model unavailable' }));
+  await assert.rejects(() => interpretBrief('A violet title'), /Model unavailable/);
   globalThis.fetch = originalFetch;
   if (process.env.OLLAMA_LIVE_TEST === '1') {
     const result = await interpretBrief('A 5-second cinematic title reading Launch, with violet and white colors, sliding in.');

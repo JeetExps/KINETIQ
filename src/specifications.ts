@@ -75,7 +75,7 @@ export const animationSchema = {
     aspectRatio: { type: 'string', enum: aspectRatios },
     motion: { type: 'string', enum: motionStyles },
     easing: { type: 'string', enum: easings },
-    layers: { type: 'array', items: layerSchema, minItems: 12, maxItems: 40 },
+    layers: { type: 'array', items: layerSchema, minItems: 3, maxItems: 40 },
     labels: { type: 'array', items: labelSchema, maxItems: 12 },
   },
   required: ['version', 'category', 'title', 'description', 'colors', 'duration', 'aspectRatio', 'motion', 'easing'],
@@ -85,7 +85,7 @@ export const animationSchema = {
 // Accept SVG drawing commands and bounded numeric coordinates only.
 export function isVectorPath(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > 2000 || !/^[Mm]/.test(value.trim())) return false;
-  const tokens = value.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d*\.\d+|\d+\.?\d*)/g);
+  const tokens = value.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g);
   if (!tokens || tokens.join('').length !== value.replace(/[\s,]/g, '').length) return false;
   const arity: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
   let i = 0;
@@ -105,7 +105,7 @@ export function isVectorPath(value: unknown): value is string {
   return true;
 }
 
-function isVectorLayer(value: unknown): value is VectorLayer {
+export function isVectorLayer(value: unknown): value is VectorLayer {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const l = value as Record<string, unknown>;
   const paint = (v: unknown) => typeof v === 'string' && /^(#[0-9a-f]{6}|none)$/i.test(v);
@@ -122,7 +122,7 @@ function isVectorLayer(value: unknown): value is VectorLayer {
     (l.pivot === undefined ? l.motion !== 'swing' : validPivot);
 }
 
-function isSceneLabel(value: unknown): value is SceneLabel {
+export function isSceneLabel(value: unknown): value is SceneLabel {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const l = value as Record<string, unknown>;
   return Object.keys(l).every(k => labelSchema.required.includes(k)) &&
@@ -150,7 +150,7 @@ export function isAnimationSpec(value: unknown): value is AnimationSpec {
         (s.motion === 'drift' || s.motion === 'pulse') &&
         s.layers === undefined && s.labels === undefined
       : s.artwork === undefined && (s.category === 'Illustration'
-      ? Array.isArray(s.layers) && s.layers.length >= 12 && s.layers.length <= 40 && s.layers.every(isVectorLayer) &&
+      ? Array.isArray(s.layers) && s.layers.length >= 3 && s.layers.length <= 40 && s.layers.every(isVectorLayer) &&
         (s.labels === undefined || (Array.isArray(s.labels) && s.labels.length <= 12 && s.labels.every(isSceneLabel)))
       : s.layers === undefined && s.labels === undefined));
 }
