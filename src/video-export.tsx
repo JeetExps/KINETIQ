@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AnimationSpec } from './specifications';
+import { exportFormats, type ExportFormat } from './export-formats';
 
 type ExportStatus = { state: 'rendering' | 'ready' | 'failed'; completed: number; total: number; error?: string };
 
@@ -9,6 +10,7 @@ export function VideoExport({spec}: {spec: AnimationSpec}) {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState('');
   const [exportedSpec, setExportedSpec] = useState('');
+  const [format, setFormat] = useState<ExportFormat>('mp4');
   useEffect(() => {
     if (!id) return;
     let active = true;
@@ -29,17 +31,19 @@ export function VideoExport({spec}: {spec: AnimationSpec}) {
     void poll();
     return () => { active = false; clearTimeout(timer); };
   }, [id]);
-  async function start() {
+  async function start(nextFormat: ExportFormat) {
     setStarting(true); setError(''); setStatus(null); setId(null);
+    setFormat(nextFormat);
     const snapshot = JSON.stringify(spec);
     try {
       const response = await fetch('/api/exports', {
-        method: 'POST', headers: {'Content-Type': 'application/json'}, body: snapshot,
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({spec, format: nextFormat}),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not start export.');
       setExportedSpec(snapshot);
-      setId(result.id); setStatus({state: 'rendering', completed: 0, total: Math.ceil(spec.duration*24)});
+      setId(result.id); setStatus({state: 'rendering', completed: 0, total: Math.ceil(spec.duration*exportFormats[nextFormat].fps)});
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not start export.'); }
     finally { setStarting(false); }
   }
@@ -53,15 +57,16 @@ export function VideoExport({spec}: {spec: AnimationSpec}) {
   }
   const percent = status ? Math.round(status.completed / Math.max(1, status.total) * 100) : 0;
   return <section className="video-export">
-    <h3>Export video</h3>
-    <p>1080p MP4 · 24 fps · silent. Exports the current scene settings.</p>
+    <h3>Export scene</h3>
+    <p>MP4 at 1080p and 24 fps, or looping GIF at 720p and 15 fps. Exports the current scene settings.</p>
     {status?.state === 'rendering' ? <div className="export-progress">
       <progress value={status.completed} max={status.total}/><span>{percent}%</span>
       <button className="secondary" onClick={cancel}>Cancel</button>
     </div> : <div className="export-actions">
-      <button className="primary" onClick={start} disabled={starting}>{starting ? 'Starting…' : 'Export MP4'}</button>
-      {status?.state === 'ready' && id && <a className="secondary" href={`/api/exports/${id}/file`} download="kinetiq-scene.mp4">
-        {exportedSpec === JSON.stringify(spec) ? 'Download MP4' : 'Download previous export'}
+      <button className="primary" onClick={() => void start('mp4')} disabled={starting}>{starting ? 'Starting…' : 'Export MP4'}</button>
+      <button className="secondary" onClick={() => void start('gif')} disabled={starting}>Export GIF</button>
+      {status?.state === 'ready' && id && <a className="secondary" href={`/api/exports/${id}/file`} download={`kinetiq-scene.${format}`}>
+        {exportedSpec === JSON.stringify(spec) ? `Download ${format.toUpperCase()}` : `Download previous ${format.toUpperCase()}`}
       </a>}
     </div>}
     {error && <p className="interpret-error" role="alert">{error}</p>}

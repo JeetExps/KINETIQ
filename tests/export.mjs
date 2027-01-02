@@ -29,6 +29,20 @@ try {
   assert.ok(info.includes(full ? '1920x1080' : '160x90'), info);
   assert.equal(progress.at(-1), full ? 48 : 8);
   console.log('MP4 export test passed.');
+  const gif = join(directory, 'test.gif');
+  const gifProgress = [];
+  const fullGif = process.env.EXPORT_GIF_FULL_TEST === '1';
+  await renderVideo(spec, gif, {
+    format: 'gif', ...(fullGif ? {} : { shortEdge: 90, fps: 4 }),
+    onProgress: n => gifProgress.push(n),
+  });
+  const gifBytes = await readFile(gif);
+  assert.match(gifBytes.toString('ascii', 0, 6), /^GIF8[79]a$/);
+  const gifInfo = spawnSync(ffmpeg, ['-hide_banner', '-i', gif], { encoding: 'utf8' }).stderr;
+  assert.match(gifInfo, /Video: gif/);
+  assert.ok(gifInfo.includes(fullGif ? '1280x720' : '160x90'), gifInfo);
+  assert.equal(gifProgress.at(-1), fullGif ? 30 : 8);
+  console.log('GIF export test passed.');
 } finally {
   await server.close();
   await rm(directory, { recursive: true, force: true });

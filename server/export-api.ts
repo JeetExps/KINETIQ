@@ -6,11 +6,12 @@ import { join } from 'node:path';
 import type { Plugin } from 'vite';
 import { isAnimationSpec } from '../src/specifications';
 import { renderVideo } from './video-export';
+import { exportFormats, isExportFormat, type ExportFormat } from '../src/export-formats';
 
 type Job = {
   state: 'rendering' | 'ready' | 'failed';
   completed: number; total: number; directory: string; file: string;
-  controller: AbortController; error?: string;
+  controller: AbortController; format: ExportFormat; error?: string;
 };
 
 export function exportApi(): Plugin {
@@ -41,14 +42,18 @@ export function exportApi(): Plugin {
               body += String(chunk);
               if (body.length > 10000) return send(413, { error: 'Scene is too large.' });
             }
-            const spec: unknown = JSON.parse(body);
+            const payload = JSON.parse(body) as { spec?: unknown; format?: unknown };
+            if (!isExportFormat(payload.format)) return send(400, { error: 'Unsupported export format.' });
+            const format = payload.format;
+            const spec = payload.spec;
             if (!isAnimationSpec(spec)) return send(400, { error: 'Invalid scene specification.' });
             const directory = await mkdtemp(join(tmpdir(), 'kinetiq-export-'));
             const id = randomUUID();
-            const job: Job = { state: 'rendering', completed: 0, total: Math.ceil(spec.duration * 24),
-              directory, file: join(directory, 'scene.mp4'), controller: new AbortController() };
+            const job: Job = { state: 'rendering', completed: 0, total: Math.ceil(spec.duration * exportFormats[format].fps),
+              directory, file: join(directory, 'scene.' + format), format, controller: new AbortController() };
             jobs.set(id, job);
             void renderVideo(spec, job.file, {
+              format,
               signal: job.controller.signal,
               onProgress: (completed, total) => { job.completed = completed; job.total = total; },
             }).then(() => { job.state = 'ready'; }).catch(error => {
@@ -68,7 +73,10 @@ export function exportApi(): Plugin {
         if (req.method !== 'GET') return send(405, { error: 'Method not allowed.' });
         if (match[2]) {
           if (job.state !== 'ready') return send(409, { error: 'Export is not ready.' });
-          res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Disposition': 'attachment; filename="kinetiq-scene.mp4"' });
+          res.writeHead(200, {
+            'Content-Type': exportFormats[job.format].mime,
+            'Content-Disposition': `attachment; filename="kinetiq-scene.${job.format}"`,
+          });
           const stream = createReadStream(job.file);
           stream.on('error', () => res.destroy());
           stream.pipe(res);

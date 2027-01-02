@@ -7,11 +7,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Resvg } from '@resvg/resvg-js';
 import { SceneRenderer, sceneSize } from '../src/scene-renderer';
 import type { AnimationSpec } from '../src/specifications';
+import { exportFormats, type ExportFormat } from '../src/export-formats';
 
 const require = createRequire(import.meta.url);
 const { path: ffmpegPath } = require('@ffmpeg-installer/ffmpeg') as { path: string };
 
 type RenderOptions = {
+  format?: ExportFormat;
   shortEdge?: number;
   fps?: number;
   signal?: AbortSignal;
@@ -20,19 +22,27 @@ type RenderOptions = {
 
 // Frames are streamed to FFmpeg so a full video never needs to fit in memory.
 export async function renderVideo(spec: AnimationSpec, output: string, options: RenderOptions = {}) {
-  const shortEdge = options.shortEdge ?? 1080;
-  const fps = options.fps ?? 24;
+  const format = options.format ?? 'mp4';
+  const shortEdge = options.shortEdge ?? exportFormats[format].shortEdge;
+  const fps = options.fps ?? exportFormats[format].fps;
   const [sceneWidth, sceneHeight] = sceneSize(spec.aspectRatio);
   const factor = shortEdge / Math.min(sceneWidth, sceneHeight);
   const width = Math.round(sceneWidth * factor / 2) * 2;
   const height = Math.round(sceneHeight * factor / 2) * 2;
   const total = Math.ceil(spec.duration * fps);
+  const encoding = format === 'mp4' ? [
+    '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-crf', '20',
+    '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+  ] : [
+    '-filter_complex_threads', '1',
+    '-filter_complex', '[0:v]split[a][b];[a]palettegen=stats_mode=single[p];[b][p]paletteuse=new=1:dither=bayer',
+    '-loop', '0',
+  ];
   const child = spawn(ffmpegPath, [
     '-hide_banner', '-loglevel', 'error', '-y',
     '-f', 'rawvideo', '-pixel_format', 'rgba', '-video_size', `${width}x${height}`,
     '-framerate', String(fps), '-i', 'pipe:0', '-an',
-    '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-crf', '20',
-    '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output,
+    ...encoding, output,
   ], { stdio: ['pipe', 'ignore', 'pipe'] });
   let errorText = '';
   child.stderr.on('data', chunk => { errorText = (errorText + String(chunk)).slice(-4000); });
