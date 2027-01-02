@@ -17,6 +17,8 @@ Interpret a brief to preview its generated scene. The timeline uses the specific
 
 The scene editor lets you change the title, category, palette, duration, aspect ratio, motion and easing without calling Ollama again. Preview speed changes playback rate only. Duration changes the scene specification. Saved drafts retain both the specification and preview speed.
 
+Select **Export MP4** in the scene editor to render a silent 1080p, 24 fps video using the bundled FFmpeg. Rendering runs locally and can take time. Download the finished file before leaving the studio or the temporary export expires.
+
 For interpretation, run Ollama locally with `qwen3:4b` installed. Enter a brief and select **Interpret brief** to inspect the validated animation specification. The default endpoint is `http://127.0.0.1:11434`. Set `OLLAMA_HOST` and `OLLAMA_MODEL` before starting Vite to use another local endpoint or installed model.
 
 KINETIQ requests immediate model unloading after each interpretation to free memory. The next interpretation may take longer while the model reloads.
@@ -30,7 +32,7 @@ npm run build
 
 ## Scope
 
-Preset studies live in `src/artwork.tsx` and generated scenes in `src/scene-renderer.tsx`. The studio and local draft management live in `src/main.tsx`, with responsive styling in `src/style.css`. Interpretation is served by Vite middleware in development. Export is planned for a later checkpoint. Saved drafts live in the browser's local storage.
+Preset studies live in `src/artwork.tsx` and generated scenes in `src/scene-renderer.tsx`. The studio and local draft management live in `src/main.tsx`, with responsive styling in `src/style.css`. Interpretation and MP4 export are served by Vite middleware in development. Saved drafts live in the browser's local storage.
 
 See [TODO.md](TODO.md) for future capabilities, including illustrated characters and classroom scenes.
 

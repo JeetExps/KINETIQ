@@ -5,6 +5,7 @@ import { Artwork, categories, type Category } from './artwork';
 import { isAnimationSpec, type AnimationSpec } from './specifications';
 import { SceneRenderer } from './scene-renderer';
 import { SceneEditor, previewSpeeds, type PreviewSpeed } from './scene-editor';
+import { VideoExport } from './video-export';
 import './style.css';
 
 type Page = 'Studio' | 'Presets' | 'Projects';
@@ -150,6 +151,7 @@ function App() {
           <p className="spec-description">{spec.description}</p>
           <details><summary>View JSON</summary><pre>{JSON.stringify(spec, null, 2)}</pre></details>
           {!activeSpec && <button className="secondary show-generated" onClick={() => {setGenerated(true); setTime(0); setPlaying(true);}}>Show generated preview</button>}
+          <VideoExport spec={spec}/>
         </section>}
         <div className="library-heading"><div><div className="eyebrow"><span className="eyeline"/> EXPLORE</div><h2>Motion categories</h2><p>Choose a study to preview its motion.</p></div><button className="text-button" onClick={() => navigate('Presets')}>View presets <ArrowDownRight size={16}/></button></div>
         <div className="category-grid">{categories.map(c => <CategoryCard key={c.name} name={c.name} selected={category === c.name} onClick={() => selectCategory(c.name)}/>)}</div>

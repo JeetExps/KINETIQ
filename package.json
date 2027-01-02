@@ -7,10 +7,12 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "node tests/presets.mjs && node tests/interpreter.mjs",
+    "test": "node tests/presets.mjs && node tests/interpreter.mjs && node tests/export.mjs",
     "format:styles": "prettier --write index.html src/style.css"
   },
   "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@resvg/resvg-js": "^2.6.2",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

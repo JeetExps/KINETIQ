@@ -34,7 +34,7 @@ export function SceneRenderer({ spec, progress }: { spec: AnimationSpec; progres
   const typography = spec.category === 'Typography';
   const size = Math.min(unit * (typography ? .19 : .11), (w * .84) / Math.max(1, spec.title.length * .62));
   const titleY = typography ? h * .54 : h * .84;
-  return <svg className="artwork" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={spec.title + ' generated animation'}>
+  return <svg className="artwork" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={spec.title + ' generated animation'}>
     <SceneDefinitions id={id} palette={palette}/>
     <defs><clipPath id={id+'-reveal'}><rect width={spec.motion === 'reveal' ? w * enter : w} height={h}/></clipPath></defs>
     <SceneBackdrop id={id} palette={palette} width={w} height={h}/>

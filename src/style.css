@@ -531,6 +531,46 @@ button:disabled {
 .show-generated {
   margin-top: 14px;
 }
+
+.video-export {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.video-export h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.video-export p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.export-actions,
+.export-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.export-actions a {
+  text-decoration: none;
+}
+
+.export-progress progress {
+  flex: 1;
+  min-width: 100px;
+  accent-color: var(--accent);
+}
+
+.export-progress span {
+  color: var(--muted);
+  font-size: 12px;
+}
 .scene-editor {
   margin-top: 18px;
 }

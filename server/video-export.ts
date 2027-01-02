@@ -1,0 +1,67 @@
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { Resvg } from '@resvg/resvg-js';
+import { SceneRenderer, sceneSize } from '../src/scene-renderer';
+import type { AnimationSpec } from '../src/specifications';
+
+const require = createRequire(import.meta.url);
+const { path: ffmpegPath } = require('@ffmpeg-installer/ffmpeg') as { path: string };
+
+type RenderOptions = {
+  shortEdge?: number;
+  fps?: number;
+  signal?: AbortSignal;
+  onProgress?: (completed: number, total: number) => void;
+};
+
+// Frames are streamed to FFmpeg so a full video never needs to fit in memory.
+export async function renderVideo(spec: AnimationSpec, output: string, options: RenderOptions = {}) {
+  const shortEdge = options.shortEdge ?? 1080;
+  const fps = options.fps ?? 24;
+  const [sceneWidth, sceneHeight] = sceneSize(spec.aspectRatio);
+  const factor = shortEdge / Math.min(sceneWidth, sceneHeight);
+  const width = Math.round(sceneWidth * factor / 2) * 2;
+  const height = Math.round(sceneHeight * factor / 2) * 2;
+  const total = Math.ceil(spec.duration * fps);
+  const child = spawn(ffmpegPath, [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'rawvideo', '-pixel_format', 'rgba', '-video_size', `${width}x${height}`,
+    '-framerate', String(fps), '-i', 'pipe:0', '-an',
+    '-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-crf', '20',
+    '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output,
+  ], { stdio: ['pipe', 'ignore', 'pipe'] });
+  let errorText = '';
+  child.stderr.on('data', chunk => { errorText = (errorText + String(chunk)).slice(-4000); });
+  let spawnError: Error | undefined;
+  child.on('error', error => { spawnError = error; });
+  const closed = new Promise<number | null>(resolve => child.on('close', resolve));
+  const abort = () => child.kill();
+  options.signal?.addEventListener('abort', abort, { once: true });
+  if (options.signal?.aborted) abort();
+  async function* frames() {
+    for (let i = 0; i < total; i++) {
+      options.signal?.throwIfAborted();
+      const svg = renderToStaticMarkup(createElement(SceneRenderer, { spec, progress: i / total }))
+        .replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+      const image = new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render();
+      if (image.width !== width || image.height !== height) throw new Error('Unexpected frame dimensions.');
+      yield Buffer.from(image.pixels);
+      options.onProgress?.(i + 1, total);
+    }
+  }
+  try {
+    await pipeline(Readable.from(frames()), child.stdin, { signal: options.signal });
+    const code = await closed;
+    if (spawnError || code !== 0) throw new Error(spawnError?.message || errorText || 'FFmpeg could not encode the video.');
+  } catch (error) {
+    child.kill();
+    await closed;
+    throw error;
+  } finally {
+    options.signal?.removeEventListener('abort', abort);
+  }
+}
