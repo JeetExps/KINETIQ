@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { interpretBrief, modelStatus } from './server/interpreter';
 import { exportApi } from './server/export-api';
+import { artworkApi } from './server/artwork-api';
 
 function interpretationApi(): Plugin {
   return {
@@ -36,4 +37,4 @@ function interpretationApi(): Plugin {
     },
   };
 }
-export default defineConfig({ plugins: [react(), interpretationApi(), exportApi()] });
+export default defineConfig({ plugins: [react(), interpretationApi(), artworkApi(), exportApi()] });

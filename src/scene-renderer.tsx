@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { AnimationSpec } from './specifications';
 import { scenePalette, SceneDefinitions, SceneBackdrop, SceneMotif, SceneTitle } from './scene-art';
+import { VectorScene } from './vector-scene';
 
 export function ease(t: number, easing: AnimationSpec['easing']) {
   const x = Math.max(0, Math.min(1, t));
@@ -39,15 +40,25 @@ export function SceneRenderer({ spec, progress, transparent = false }: {
   return <svg className="artwork" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={spec.title + ' generated animation'}>
     <SceneDefinitions id={id} palette={palette}/>
     <defs><clipPath id={id+'-reveal'}><rect width={spec.motion === 'reveal' ? w * enter : w} height={h}/></clipPath></defs>
-    {!transparent && <SceneBackdrop id={id} palette={palette} width={w} height={h}/>}
+    {!transparent && (spec.category === 'Illustration' || spec.category === 'Artwork'
+      ? <rect width={w} height={h} fill={palette.background}/>
+      : <SceneBackdrop id={id} palette={palette} width={w} height={h}/>)}
     <g clipPath={`url(#${id}-reveal)`} opacity={opacity}>
+      {spec.category === 'Artwork' ? <image href={spec.artwork} width={w} height={h}
+        preserveAspectRatio="xMidYMid slice"
+        transform={`translate(${w/2 + (spec.motion === 'drift' ? cycle * w * .025 : 0)} ${h/2}) scale(${1.06 + (spec.motion === 'pulse' ? (1 - Math.cos(p * Math.PI * 2)) * .025 : 0)}) translate(${-w/2} ${-h/2})`}/>
+      : spec.category === 'Illustration' ? <g
+        transform={`translate(${w/2+x} ${h/2}) rotate(${rotation}) scale(${scale}) translate(${-w/2} ${-h/2})`}>
+        <VectorScene spec={spec} width={w} height={h} progress={p} transparent={transparent}/>
+      </g> : <>
       <g transform={`translate(${w/2+x} ${h/2}) rotate(${rotation}) scale(${scale})`}>
         <SceneMotif id={id} palette={palette} category={spec.category} unit={unit} height={h} progress={p}/>
       </g>
       <SceneTitle palette={palette} title={spec.title} x={w/2+x} y={titleY} size={size}
         rotation={rotation} scale={scale}/>
+      </>}
     </g>
-    {!transparent && <g fill={palette.shine} opacity=".7" fontFamily="monospace" fontSize="10" letterSpacing="2">
+    {!transparent && spec.category !== 'Illustration' && spec.category !== 'Artwork' && <g fill={palette.shine} opacity=".7" fontFamily="monospace" fontSize="10" letterSpacing="2">
       <text x="20" y="27">KINETIQ / SCENE</text>
       <path d={`M20 ${h-22}h24 M${w-44} ${h-22}h24`} stroke={palette.shine}/>
     </g>}

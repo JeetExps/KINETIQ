@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
 const originalFetch = globalThis.fetch;
 try {
-  const { isAnimationSpec } = await server.ssrLoadModule('/src/specifications.ts');
+  const { isAnimationSpec, isVectorPath } = await server.ssrLoadModule('/src/specifications.ts');
   const { interpretBrief } = await server.ssrLoadModule('/server/interpreter.ts');
   const valid = {
     version: 1, category: 'Typography', title: 'Launch',
@@ -14,6 +14,18 @@ try {
     duration: 5, aspectRatio: '16:9', motion: 'slide', easing: 'ease-in-out',
   };
   assert.ok(isAnimationSpec(valid));
+  const layer = { name: 'Hill', path: 'M 0 400 Q 200 200 400 400 L 800 450 L 0 450 Z',
+    fill: '#448855', stroke: 'none', strokeWidth: 0, motion: 'sway' };
+  const illustrated = { ...valid, category: 'Illustration',
+    layers: Array.from({ length: 12 }, (_, i) => ({ ...layer, name: 'Layer ' + i, motion: i ? 'bob' : 'sway' })),
+    labels: [{ text: 'Hello', x: 30, y: 50, size: 24, fill: '#FFFFFF' }] };
+  assert.ok(isVectorPath('M10 20 C30 40 50 60 70 80 Z'));
+  for (const path of ['M0 0 L10', 'M0 0 <script>', 'M0 0 L9000 1', 'L0 0'])
+    assert.equal(isVectorPath(path), false);
+  assert.ok(isAnimationSpec(illustrated));
+  assert.equal(isAnimationSpec({ ...illustrated, layers: [] }), false);
+  assert.equal(isAnimationSpec({ ...illustrated, layers: [{ ...layer, fill: 'url(x)' }] }), false);
+  assert.equal(isAnimationSpec({ ...valid, layers: illustrated.layers }), false);
   const { SceneRenderer, sceneSize, ease } = await server.ssrLoadModule('/src/scene-renderer.tsx');
   const { SceneEditor, updateColor, previewSpeeds } = await server.ssrLoadModule('/src/scene-editor.tsx');
   const recolored = updateColor(valid, 1, '#123456');
@@ -30,6 +42,11 @@ try {
   assert.deepEqual(sceneSize('9:16'), [450, 800]);
   assert.deepEqual(sceneSize('1:1'), [600, 600]);
   assert.equal(ease(.5, 'ease-in-out'), .5);
+  const vectorFrame = p => renderToStaticMarkup(React.createElement(SceneRenderer, { spec: illustrated, progress: p }));
+  assert.ok(vectorFrame(.4).includes(layer.path));
+  assert.ok(vectorFrame(.4).includes('Hello'));
+  assert.notEqual(vectorFrame(.1), vectorFrame(.7));
+  assert.equal(vectorFrame(.4), vectorFrame(.4));
   assert.ok(ease(.5, 'ease-in') < .5);
   for (const category of ['Typography', 'Logo reveals', 'HUD interfaces', 'Particles']) {
     for (const motion of ['reveal', 'slide', 'rotate', 'drift', 'pulse']) {

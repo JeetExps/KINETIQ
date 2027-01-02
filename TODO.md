@@ -1,23 +1,18 @@
 # KINETIQ future work
 
-## Illustrated characters and educational scenes
-
-- [ ] Add a cartoon character scene type with consistent appearance, clothing and facial expressions.
-- [ ] Support simple character poses and gestures such as pointing, waving and explaining.
-- [ ] Add classroom props and layouts, including a chalkboard, diagrams and animated arrows.
-- [ ] Extend prompt interpretation and the scene specification to describe characters, props and actions.
-- [ ] Render editable character parts and timed gestures with smooth easing.
-- [ ] Add a test brief for a friendly teacher explaining photosynthesis beside a chalkboard in an 8-second, 16:9 cartoon scene.
-
-This is a future capability. The current renderer supports geometric scenes and does not generate custom illustrated people.
-
 ## Prompt fidelity and style coverage
 
-- [ ] Capture requested subjects, visual style, composition, actions and timing in the scene specification.
-- [ ] Expand the renderer with reusable scene types and illustrated assets across styles.
-- [ ] Detect unsupported requests and explain limitations before generating a simplified result.
-- [ ] Add a diverse prompt test set with visual review criteria for style, subject and movement.
-- [ ] Let users refine individual elements and compare results against their original brief.
-- [ ] Explore optional autosave and version history for prompts and scene specifications, with clear local storage controls.
+- [x] Add a general illustrated scene format with independently animated vector paths.
+- [x] Support joint pivots for simple gestures and edit layer motions.
+- [x] Add optional ComfyUI image generation with camera motion.
+- [ ] Verify ComfyUI against a real installed checkpoint on the target machine.
+- [ ] Explore video generation or layered animation for articulated subject motion.
+- [ ] Review a diverse set of generated scenes for subject, style and motion fidelity.
+- [ ] Improve complex characters, consistent poses and timed actions.
+- [ ] Detect unsupported visual styles and explain limitations before generation.
+- [ ] Add element-level visual editing and brief refinement.
+- [ ] Explore additional rendering methods for photographic and highly textured scenes.
 
-The goal is broad style coverage and high fidelity. Current support is limited to the four geometric scene categories.
+## Project management
+
+- [ ] Explore optional autosave and version history for briefs and scene specifications.

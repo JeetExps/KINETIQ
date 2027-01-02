@@ -40,13 +40,14 @@ export function exportApi(): Plugin {
           try {
             for await (const chunk of req) {
               body += String(chunk);
-              if (body.length > 10000) return send(413, { error: 'Scene is too large.' });
+              if (body.length > 12010000) return send(413, { error: 'Scene is too large.' });
             }
             const payload = JSON.parse(body) as { spec?: unknown; format?: unknown };
             if (!isExportFormat(payload.format)) return send(400, { error: 'Unsupported export format.' });
             const format = payload.format;
             const spec = payload.spec;
             if (!isAnimationSpec(spec)) return send(400, { error: 'Invalid scene specification.' });
+            if (spec.category === 'Artwork' && format === 'mov') return send(400, { error: 'Artwork does not have a transparent background.' });
             const directory = await mkdtemp(join(tmpdir(), 'kinetiq-export-'));
             const id = randomUUID();
             const job: Job = { state: 'rendering', completed: 0, total: Math.ceil(spec.duration * exportFormats[format].fps),

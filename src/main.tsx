@@ -36,22 +36,24 @@ function App() {
   const [interpreting, setInterpreting] = useState(false);
   const [interpretError, setInterpretError] = useState('');
   const [model, setModel] = useState<{ ready: boolean; model: string } | null>(null);
+  const [artworkEnabled, setArtworkEnabled] = useState(false);
   const request = useRef<AbortController | null>(null);
   useEffect(() => {
     fetch('/api/model-status').then(r => r.json()).then(setModel).catch(() => setModel({ ready: false, model: 'Ollama' }));
+    fetch('/api/artwork-status').then(r => r.json()).then(s => setArtworkEnabled(s.configured === true)).catch(() => {});
   }, []);
   useEffect(() => () => request.current?.abort(), []);
   function updatePrompt(value: string) {
     request.current?.abort(); request.current = null; setInterpreting(false);
     setSpec(null); setGenerated(false); setInterpretError(''); setTime(0); setPrompt(value);
   }
-  async function interpret() {
+  async function interpret(mode: 'brief' | 'artwork' = 'brief') {
     if (!prompt.trim() || interpreting) return;
     const controller = new AbortController();
     request.current = controller;
     setInterpreting(true); setInterpretError(''); setSpec(null);
     try {
-      const response = await fetch('/api/interpret', {
+      const response = await fetch(mode === 'artwork' ? '/api/artwork' : '/api/interpret', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: prompt.trim() }), signal: controller.signal,
       });
@@ -132,7 +134,10 @@ function App() {
             <div className="prompt-meta"><span>Natural language</span><span>{prompt.length}/2000</span></div>
             <div className="suggestion-label">Try a sample brief</div>
             <div className="chips">{categories.slice(0,3).map(c => <button key={c.name} disabled={interpreting} onClick={() => {updatePrompt(c.prompt); selectCategory(c.name);}}><Sparkles size={13}/>{c.name}</button>)}</div>
-            <div className="brief-actions"><button className="primary" disabled={!prompt.trim() || interpreting} onClick={interpret}><Sparkles size={17}/> {interpreting ? 'Interpreting…' : 'Interpret brief'}</button><button className="secondary" onClick={saveDraft} disabled={interpreting}><Save size={16}/> Save draft</button></div>
+            <div className="brief-actions"><button className="primary" disabled={!prompt.trim() || interpreting} onClick={() => void interpret(artworkEnabled ? 'artwork' : 'brief')}><Sparkles size={17}/> {interpreting ? 'Generating…' : artworkEnabled ? 'Generate scene' : 'Interpret brief'}</button>
+              {artworkEnabled && <button className="secondary" disabled={!prompt.trim() || interpreting} onClick={() => void interpret('brief')}>Vector brief</button>}
+              <button className="secondary" onClick={saveDraft} disabled={interpreting}><Save size={16}/> Save draft</button></div>
+            {artworkEnabled && <div className="helper">ComfyUI artwork adds camera motion to a generated still image.</div>}
             <div className="helper">{model ? (model.ready ? `Local model · ${model.model}` : `Ollama or ${model.model} unavailable · check local service`) : 'Checking local model…'}</div>
             {interpretError && <p className="interpret-error" role="alert">{interpretError}</p>}
           </section>

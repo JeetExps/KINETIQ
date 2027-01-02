@@ -65,11 +65,12 @@ export function VideoExport({spec}: {spec: AnimationSpec}) {
     </div> : <div className="export-actions">
       <button className="primary" onClick={() => void start('mp4')} disabled={starting}>{starting ? 'Starting…' : 'Export MP4'}</button>
       <button className="secondary" onClick={() => void start('gif')} disabled={starting}>Export GIF</button>
-      <button className="secondary" onClick={() => void start('mov')} disabled={starting}>Export transparent MOV</button>
+      <button className="secondary" onClick={() => void start('mov')} disabled={starting || spec.category === 'Artwork'}>Export transparent MOV</button>
       {status?.state === 'ready' && id && <a className="secondary" href={`/api/exports/${id}/file`} download={`kinetiq-scene.${format}`}>
         {exportedSpec === JSON.stringify(spec) ? `Download ${format.toUpperCase()}` : `Download previous ${format.toUpperCase()}`}
       </a>}
     </div>}
+    {spec.category === 'Artwork' && <p>Artwork fills the frame, so transparent MOV is unavailable.</p>}
     {error && <p className="interpret-error" role="alert">{error}</p>}
   </section>;
 }

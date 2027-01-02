@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { aspectRatios, easings, motionStyles, sceneCategories, type AnimationSpec } from './specifications';
+import { aspectRatios, easings, layerMotions, motionStyles, sceneCategories, type AnimationSpec } from './specifications';
 
 export const previewSpeeds = [0.5, 1, 1.5, 2] as const;
 export type PreviewSpeed = typeof previewSpeeds[number];
@@ -27,8 +27,11 @@ export function SceneEditor({spec, onChange, speed, onSpeedChange}: {
         }} onBlur={() => { if (!title.trim()) setTitle(spec.title); }}/>
       </label>
       <label>Category
-        <select value={spec.category} onChange={e => onChange({...spec, category: e.target.value as AnimationSpec['category']})}>
-          {sceneCategories.map(v => <option key={v}>{v}</option>)}
+        <select value={spec.category} disabled={spec.category === 'Artwork'} onChange={e => {
+          const {layers: _layers, labels: _labels, ...base} = spec;
+          onChange({...base, category: e.target.value as AnimationSpec['category']});
+        }}>
+          {sceneCategories.map(v => <option key={v} disabled={(v === 'Illustration' || v === 'Artwork') && spec.category !== v}>{v}</option>)}
         </select>
       </label>
       <label>Aspect ratio
@@ -38,7 +41,7 @@ export function SceneEditor({spec, onChange, speed, onSpeedChange}: {
       </label>
       <label>Motion
         <select value={spec.motion} onChange={e => onChange({...spec, motion: e.target.value as AnimationSpec['motion']})}>
-          {motionStyles.map(v => <option key={v}>{v}</option>)}
+          {(spec.category === 'Artwork' ? ['drift', 'pulse'] : motionStyles).map(v => <option key={v}>{v}</option>)}
         </select>
       </label>
       <label>Easing
@@ -56,11 +59,35 @@ export function SceneEditor({spec, onChange, speed, onSpeedChange}: {
         </select>
       </label>
     </div>
-    <fieldset className="color-fields"><legend>Scene palette</legend>
+    {spec.category !== 'Artwork' && <fieldset className="color-fields"><legend>Scene palette</legend>
       {(['Background', 'Accent', 'Light'] as const).map((label, i) => <label key={label}>
         <input type="color" value={spec.colors[i]} onChange={e => onChange(updateColor(spec, i as 0 | 1 | 2, e.target.value))}/>
         <span>{label}<small>{spec.colors[i].toUpperCase()}</small></span>
       </label>)}
-    </fieldset>
+    </fieldset>}
+    {spec.category === 'Illustration' && spec.layers && <details className="layer-editor">
+      <summary>Illustration layers · {spec.layers.length}</summary>
+      {spec.layers.map((layer, i) => <div className="layer-control" key={i}><label>
+        <span>{layer.name}</span>
+        <select value={layer.motion} onChange={e => {
+          const layers = spec.layers!.map((item, index) => index === i
+            ? {...item, motion: e.target.value as typeof layer.motion,
+              ...(e.target.value === 'swing' ? {pivot: item.pivot ?? {x: 400, y: 225}} : {})} : item);
+          onChange({...spec, layers});
+        }}>
+          {layerMotions.map(v => <option key={v}>{v}</option>)}
+        </select>
+      </label>
+      {layer.motion === 'swing' && (['x', 'y'] as const).map(axis => <label key={axis}>
+        Pivot {axis}
+        <input type="number" min={0} max={axis === 'x' ? 800 : 450} value={layer.pivot?.[axis] ?? 0}
+          onChange={e => {
+            const value = Math.max(0, Math.min(axis === 'x' ? 800 : 450, Number(e.target.value)));
+            onChange({...spec, layers: spec.layers!.map((item, index) => index === i
+              ? {...item, pivot: {...(item.pivot ?? {x: 400, y: 225}), [axis]: value}} : item)});
+          }}/>
+      </label>)}
+      </div>)}
+    </details>}
   </div>;
 }
